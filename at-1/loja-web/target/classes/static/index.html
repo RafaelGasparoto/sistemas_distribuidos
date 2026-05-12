@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>LojaWeb - Produtos</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 24px;
+            color: #222;
+            background: #f7f7f7;
+        }
+
+        h1 {
+            margin-bottom: 12px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+            padding: 18px;
+        }
+
+        .product {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #ececec;
+        }
+
+        .product:last-child {
+            border-bottom: none;
+        }
+
+        .product-name {
+            font-weight: 600;
+        }
+
+        .product-price {
+            color: #4a5568;
+        }
+
+        button {
+            border: none;
+            border-radius: 6px;
+            padding: 10px 14px;
+            cursor: pointer;
+            background: #2563eb;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        button:disabled {
+            background: #94a3b8;
+            cursor: default;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px dashed #d1d5db;
+        }
+
+        .cart-item:last-child {
+            border-bottom: none;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .form-row input {
+            flex: 1;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 1rem;
+        }
+
+        .address-box {
+            margin-top: 12px;
+            padding: 14px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f9fafb;
+        }
+
+        .address-row {
+            margin: 6px 0;
+        }
+
+        .cart-summary {
+            margin-top: 16px;
+            font-weight: 700;
+        }
+
+        .empty {
+            color: #6b7280;
+            font-style: italic;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>LojaWeb - Produtos</h1>
+    <p>Escolha seus produtos disponíveis, busque um CEP e veja o endereço preenchido na mesma tela.</p>
+    <div class="container">
+        <div class="card">
+            <h2>Buscar Endereço por CEP</h2>
+            <div class="form-row">
+                <input id="cepInput" type="text" placeholder="Digite o CEP" />
+                <button id="buscarCepBtn" type="button">Buscar</button>
+            </div>
+            <div id="addressResult" class="address-box">
+                <p class="empty">Informe um CEP para preencher o endereço.</p>
+            </div>
+            <h2 style="margin-top: 24px;">Dados de Pagamento</h2>
+            <div class="form-row">
+                <input id="cardName" type="text" placeholder="Nome no cartão" />
+                <input id="cardNumber" type="text" placeholder="Número do cartão" />
+            </div>
+            <div class="form-row">
+                <input id="cardExpiry" type="text" placeholder="Validade (MM/AA)" />
+                <input id="cardCvv" type="text" placeholder="CVV" />
+            </div>
+            <button id="confirmBtn" type="button" style="width: 100%; margin-top: 8px;">Confirmar Compra</button>
+            <div id="checkoutStatus" class="address-box" style="margin-top: 16px;">Aguardando confirmação da compra.
+            </div>
+            <h2 style="margin-top: 24px;">Produtos Disponíveis</h2>
+            <div id="productList">Carregando produtos...</div>
+        </div>
+        <div class="card">
+            <h2>Carrinho</h2>
+            <div id="cartList">
+                <p class="empty">Nenhum item no carrinho.</p>
+            </div>
+            <div id="cartSummary" class="cart-summary"></div>
+        </div>
+    </div>
+    <script>
+        const productList = document.getElementById('productList');
+        const cartList = document.getElementById('cartList');
+        const cartSummary = document.getElementById('cartSummary');
+        const checkoutStatus = document.getElementById('checkoutStatus');
+        const cardNameInput = document.getElementById('cardName');
+        const cardNumberInput = document.getElementById('cardNumber');
+        const cardExpiryInput = document.getElementById('cardExpiry');
+        const cardCvvInput = document.getElementById('cardCvv');
+        const confirmButton = document.getElementById('confirmBtn');
+        let cart = [];
+        let currentAddress = null;
+
+        function formatCurrency(value) {
+            return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function renderCart() {
+            cartList.innerHTML = '';
+            if (cart.length === 0) {
+                cartList.innerHTML = '<p class="empty">Nenhum item no carrinho.</p>';
+                cartSummary.textContent = '';
+                return;
+            }
+            cart.forEach((item, index) => {
+                const row = document.createElement('div');
+                row.className = 'cart-item';
+                row.innerHTML = `
+                    <span>${item.nome}</span>
+                    <span>${formatCurrency(item.preco)}</span>`;
+                cartList.appendChild(row);
+            });
+            const total = cart.reduce((sum, item) => sum + item.preco, 0);
+            cartSummary.textContent = `Total: ${formatCurrency(total)} (${cart.length} item${cart.length > 1 ? 's' : ''})`;
+        }
+
+        function addToCart(produto) {
+            cart.push(produto);
+            renderCart();
+        }
+
+        function renderProducts(produtos) {
+            productList.innerHTML = '';
+            produtos.forEach(produto => {
+                const item = document.createElement('div');
+                item.className = 'product';
+                item.innerHTML = `
+                    <div>
+                        <div class="product-name">${produto.nome}</div>
+                        <div class="product-price">${formatCurrency(produto.preco)}</div>
+                    </div>
+                    <button type="button">Adicionar</button>`;
+                const button = item.querySelector('button');
+                button.addEventListener('click', () => addToCart(produto));
+                productList.appendChild(item);
+            });
+        }
+
+        function renderAddress(endereco) {
+            currentAddress = endereco;
+            if (!endereco || !endereco.logradouro) {
+                document.getElementById('addressResult').innerHTML = '<p class="empty">Nenhum endereço encontrado.</p>';
+                return;
+            }
+            document.getElementById('addressResult').innerHTML = `
+                <div class="address-row"><strong>CEP:</strong> ${endereco.cep || ''}</div>
+                <div class="address-row"><strong>Logradouro:</strong> ${endereco.logradouro}</div>
+                <div class="address-row"><strong>Bairro:</strong> ${endereco.bairro}</div>
+                <div class="address-row"><strong>Cidade:</strong> ${endereco.cidade}</div>
+                <div class="address-row"><strong>Estado:</strong> ${endereco.estado}</div>`;
+        }
+
+        document.getElementById('buscarCepBtn').addEventListener('click', () => {
+            const cep = document.getElementById('cepInput').value.trim();
+            if (!cep) {
+                document.getElementById('addressResult').innerHTML = '<p class="empty">Digite um CEP válido.</p>';
+                return;
+            }
+            fetch(`/api/cep?cep=${encodeURIComponent(cep)}`)
+                .then(response => {
+                    if (!response.ok) throw new Error('Erro ao buscar endereço');
+                    return response.json();
+                })
+                .then(endereco => renderAddress(endereco))
+                .catch(() => {
+                    document.getElementById('addressResult').innerHTML = '<p class="empty">Não foi possível buscar o endereço.</p>';
+                });
+        });
+
+        confirmButton.addEventListener('click', () => {
+            const cep = document.getElementById('cepInput').value.trim();
+            const cardName = cardNameInput.value.trim();
+            const cardNumber = cardNumberInput.value.trim();
+
+            if (cart.length === 0) {
+                checkoutStatus.textContent = 'Adicione ao menos um produto ao carrinho antes de confirmar.';
+                return;
+            }
+            if (!cep || !currentAddress) {
+                checkoutStatus.textContent = 'Informe e busque o CEP para preencher o endereço.';
+                return;
+            }
+            if (!cardName || !cardNumber) {
+                checkoutStatus.textContent = 'Informe os dados de pagamento antes de confirmar.';
+                return;
+            }
+
+            checkoutStatus.textContent = 'Finalizando compra...';
+            confirmButton.disabled = true;
+
+            fetch(`/api/finalizar-compra`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: cart
+            })
+                .then(response => {
+                    confirmButton.disabled = false;
+                    if (!response.ok) throw new Error('Erro ao finalizar compra');
+                    return response.text();
+                })
+                .then(message => {
+                    checkoutStatus.textContent = message;
+                    cart = [];
+                    renderCart();
+                })
+                .catch(() => {
+                    confirmButton.disabled = false;
+                    checkoutStatus.textContent = 'Não foi possível finalizar a compra. Tente novamente.';
+                });
+        });
+
+        fetch('/api/produtos')
+            .then(response => {
+                if (!response.ok) throw new Error('Erro ao carregar produtos');
+                return response.json();
+            })
+            .then(data => {
+                if (!Array.isArray(data)) {
+                    productList.innerHTML = '<p class="empty">Nenhum produto disponível.</p>';
+                    return;
+                }
+                renderProducts(data);
+            })
+            .catch(() => {
+                productList.innerHTML = '<p class="empty">Não foi possível carregar os produtos no momento.</p>';
+            });
+    </script>
+</body>
+
+</html>
