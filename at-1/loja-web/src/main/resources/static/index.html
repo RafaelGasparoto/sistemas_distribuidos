@@ -265,7 +265,7 @@
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: cart
+                body: JSON.stringify(cart)
             })
                 .then(response => {
                     confirmButton.disabled = false;
